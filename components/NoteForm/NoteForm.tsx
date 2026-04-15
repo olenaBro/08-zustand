@@ -1,52 +1,43 @@
 'use client';
 
-import { useFormik, ErrorMessage } from 'formik';
-import * as Yup from 'yup';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createNote } from '../../lib/api';
-import { NoteTag } from '../../types/note';
+import { useNoteStore } from '../../lib/store/noteStore';
 import css from './NoteForm.module.css';
 
-interface NoteFormProps {
-  onClose: () => void;
-}
-
-const validationSchema = Yup.object({
-  title: Yup.string()
-    .min(3, 'Title must be at least 3 characters')
-    .max(50, 'Title must be at most 50 characters')
-    .required('Title is required'),
-  content: Yup.string().max(500, 'Content must be at most 500 characters'),
-  tag: Yup.string()
-    .oneOf(['Todo', 'Work', 'Personal', 'Meeting', 'Shopping'])
-    .required('Tag is required'),
-});
-
-export default function NoteForm({ onClose }: NoteFormProps) {
+export default function NoteForm() {
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const { draft, setDraft, clearDraft } = useNoteStore();
 
   const mutation = useMutation({
     mutationFn: createNote,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notes'] });
-      onClose();
+      clearDraft();
+      router.back();
     },
   });
 
-  const formik = useFormik({
-    initialValues: {
-      title: '',
-      content: '',
-      tag: 'Todo' as NoteTag,
-    },
-    validationSchema,
-    onSubmit: values => {
-      mutation.mutate(values);
-    },
-  });
+  const handleSubmit = async (formData: FormData) => {
+    const title = formData.get('title') as string;
+    const content = formData.get('content') as string;
+    const tag = formData.get('tag') as string;
+
+    mutation.mutate({
+      title,
+      content,
+      tag: tag as 'Todo' | 'Work' | 'Personal' | 'Meeting' | 'Shopping',
+    });
+  };
+
+  const handleCancel = () => {
+    router.back();
+  };
 
   return (
-    <form className={css.form} onSubmit={formik.handleSubmit}>
+    <form className={css.form} action={handleSubmit}>
       <div className={css.formGroup}>
         <label htmlFor="title">Title</label>
         <input
@@ -54,13 +45,12 @@ export default function NoteForm({ onClose }: NoteFormProps) {
           type="text"
           name="title"
           className={css.input}
-          value={formik.values.title}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
+          value={draft.title}
+          onChange={e => setDraft({ title: e.target.value })}
+          required
+          minLength={3}
+          maxLength={50}
         />
-        <ErrorMessage name="title">
-          {(msg: string) => <span className={css.error}>{msg}</span>}
-        </ErrorMessage>
       </div>
 
       <div className={css.formGroup}>
@@ -70,13 +60,10 @@ export default function NoteForm({ onClose }: NoteFormProps) {
           name="content"
           rows={8}
           className={css.textarea}
-          value={formik.values.content}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
+          value={draft.content}
+          onChange={e => setDraft({ content: e.target.value })}
+          maxLength={500}
         />
-        <ErrorMessage name="content">
-          {(msg: string) => <span className={css.error}>{msg}</span>}
-        </ErrorMessage>
       </div>
 
       <div className={css.formGroup}>
@@ -85,9 +72,8 @@ export default function NoteForm({ onClose }: NoteFormProps) {
           id="tag"
           name="tag"
           className={css.select}
-          value={formik.values.tag}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
+          value={draft.tag}
+          onChange={e => setDraft({ tag: e.target.value })}
         >
           <option value="Todo">Todo</option>
           <option value="Work">Work</option>
@@ -95,13 +81,14 @@ export default function NoteForm({ onClose }: NoteFormProps) {
           <option value="Meeting">Meeting</option>
           <option value="Shopping">Shopping</option>
         </select>
-        <ErrorMessage name="tag">
-          {(msg: string) => <span className={css.error}>{msg}</span>}
-        </ErrorMessage>
       </div>
 
       <div className={css.actions}>
-        <button type="button" className={css.cancelButton} onClick={onClose}>
+        <button
+          type="button"
+          className={css.cancelButton}
+          onClick={handleCancel}
+        >
           Cancel
         </button>
         <button

@@ -1,29 +1,16 @@
-import {
-  dehydrate,
-  HydrationBoundary,
-  QueryClient,
-} from '@tanstack/react-query';
-import { fetchNoteById } from '../../../../lib/api';
-import NotePreviewClient from './NotePreview.client';
+'use client';
 
-interface InterceptedNotePageProps {
-  params: Promise<{ id: string }>;
-}
+import { useRouter, useParams } from 'next/navigation';
+import Modal from '../../../../components/Modal/Modal';
+import NotePreview from '../../../../components/NotePreview/NotePreview';
 
-export default async function InterceptedNotePage({
-  params,
-}: InterceptedNotePageProps) {
-  const { id } = await params;
-  const queryClient = new QueryClient();
-
-  await queryClient.prefetchQuery({
-    queryKey: ['note', id],
-    queryFn: () => fetchNoteById(id),
-  });
+export default function InterceptedNotePage() {
+  const router = useRouter();
+  const { id } = useParams<{ id: string }>();
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <NotePreviewClient id={id} />
-    </HydrationBoundary>
+    <Modal onClose={() => router.back()}>
+      <NotePreview id={id} />
+    </Modal>
   );
 }
